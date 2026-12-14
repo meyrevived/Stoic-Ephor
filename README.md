@@ -24,6 +24,24 @@ bash install.sh
 
 Also responds to natural language: "stoic mode", "activate ephor", "stop ephor", "normal mode".
 
+## OMP (oh-my-pi)
+
+OMP does not read Claude Code hooks. The bundled extension applies the same tiers through OMP's extension events, so every model, model role, and task subagent in a session inherits the active tier.
+
+```bash
+omp plugin link /path/to/stoic-ephor
+```
+
+The extension is declared in `package.json#omp.extensions` and:
+
+- injects the active tier into the system prompt on every turn (survives compaction)
+- registers `/ephor <tier>` and `/ephor off`
+- honors `.ephor.json`, `.ephor/config.json`, `~/.config/stoic-ephor/config.json`, and `EPHOR_DEFAULT_TIER`
+- shows `[EPHOR]` / `[EPHOR:<TIER>]` in the OMP status line
+- exposes the skill as `skill://ephor` and `/skill:ephor`
+
+State is shared with the Claude Code installation (`~/.claude/.ephor-state`), so a tier switch in either harness carries over.
+
 ## Tiers
 
 | Tier       | Style                                                                | Expected Savings |
