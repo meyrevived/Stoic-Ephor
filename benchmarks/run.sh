@@ -14,6 +14,8 @@
 #   --cycles N         cycles per model (default: 5)
 #   --preflight-only   run one call per enabled model, then exit
 #   --date DATE        override baseline date (default: today, YYYYMMDD)
+#
+# After a run, aggregate it: python3 benchmarks/aggregate.py --run <run-id>
 
 set -euo pipefail
 
