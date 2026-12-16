@@ -1,3 +1,16 @@
+/**
+ * @file Unit tests for `src/hooks/ephor-config.js`.
+ *
+ * Verifies default tier resolution (`EPHOR_DEFAULT_TIER` env override,
+ * persisted `config.json`, fallback to `ephor`), `VALID_TIERS` membership,
+ * flag file read/write safety (`safeWriteFlag`, `readFlag` rejecting symlinks,
+ * invalid values, and oversized files), and `saveDefaultTier` persistence.
+ *
+ * Isolation: snapshots and restores `process.env`, evicts `ephor-config.js`
+ * from `require.cache` before each test, clears `EPHOR_DEFAULT_TIER`, and
+ * redirects `XDG_CONFIG_HOME` to a per-test temp directory.
+ */
+
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

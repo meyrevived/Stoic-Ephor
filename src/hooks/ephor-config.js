@@ -1,3 +1,13 @@
+/**
+ * @module ephor-config
+ * Shared configuration resolution and symlink-safe state-flag I/O for Stoic Ephor hooks.
+ *
+ * Default tier resolution precedence (`getDefaultTier`):
+ * 1. `EPHOR_DEFAULT_TIER` environment variable.
+ * 2. Nearest repository config (`.ephor/config.json` or `.ephor.json`), walking up from `cwd`.
+ * 3. User config (`<configDir>/config.json`).
+ * 4. Built-in fallback (`'ephor'`).
+ */
 'use strict';
 
 const fs = require('fs');
@@ -7,6 +17,12 @@ const os = require('os');
 const VALID_TIERS = ['off', 'counsel', 'ephor', 'spartan', 'leonidas'];
 const MAX_FLAG_BYTES = 64;
 
+/**
+ * Resolve the per-user configuration directory for stoic-ephor.
+ * Checks `XDG_CONFIG_HOME` first, then `%APPDATA%` on Windows, else `~/.config/stoic-ephor`.
+ *
+ * @returns {string} Absolute path to the user config directory.
+ */
 function getConfigDir() {
   if (process.env.XDG_CONFIG_HOME) {
     return path.join(process.env.XDG_CONFIG_HOME, 'stoic-ephor');
@@ -20,6 +36,13 @@ function getConfigDir() {
   return path.join(os.homedir(), '.config', 'stoic-ephor');
 }
 
+/**
+ * Walk upward from `start` (up to 64 parent directories) looking for a non-symlink
+ * `.ephor/config.json` or `.ephor.json` file.
+ *
+ * @param {string} [start] - Starting directory; defaults to `process.cwd()`.
+ * @returns {string|null} Path to the first matching config file, or `null` if none found.
+ */
 function findRepoConfigPath(start) {
   try {
     let dir = path.resolve(start || process.cwd());
@@ -41,6 +64,12 @@ function findRepoConfigPath(start) {
   return null;
 }
 
+/**
+ * Read and validate `defaultTier` from a JSON config file.
+ *
+ * @param {string} configPath - Path to a JSON config file.
+ * @returns {string|null} Normalized valid tier name, or `null` if missing/invalid.
+ */
 function readTierFromConfigFile(configPath) {
   try {
     const raw = fs.readFileSync(configPath, 'utf8');
@@ -53,6 +82,11 @@ function readTierFromConfigFile(configPath) {
   return null;
 }
 
+/**
+ * Resolve the effective default tier across env, repo config, user config, and fallback.
+ *
+ * @returns {string} One of `VALID_TIERS` (defaults to `'ephor'`).
+ */
 function getDefaultTier() {
   const envTier = process.env.EPHOR_DEFAULT_TIER;
   if (envTier && VALID_TIERS.includes(envTier.toLowerCase())) {
@@ -73,6 +107,13 @@ function getDefaultTier() {
   return 'ephor';
 }
 
+/**
+ * Atomically write a state flag file with mode `0600`, refusing symlinks and
+ * foreign-owned symlinked parent directories. Failures are silently ignored.
+ *
+ * @param {string} flagPath - Destination flag file path.
+ * @param {string} content - Flag value to write.
+ */
 function safeWriteFlag(flagPath, content) {
   try {
     const flagDir = path.dirname(flagPath);
@@ -100,6 +141,9 @@ function safeWriteFlag(flagPath, content) {
       if (e.code !== 'ENOENT') return;
     }
 
+    // Atomic 0600 temp-file write + rename, symlink refusal, and foreign-UID check—
+    // all to guard six bytes saying "ephor". Locked down like my nephew Doron from Israel:
+    // fast on its feet, refuses untrusted links on principle, and impossible to rattle.
     const tempPath = path.join(
       realFlagDir,
       `.ephor-state.${process.pid}.${Date.now()}`
@@ -120,6 +164,13 @@ function safeWriteFlag(flagPath, content) {
   } catch (e) { /* silent fail */ }
 }
 
+/**
+ * Read and validate a tier state flag file without following symlinks.
+ * Rejects non-regular files, files larger than `MAX_FLAG_BYTES` (64), and unknown tiers.
+ *
+ * @param {string} flagPath - Path to the flag file.
+ * @returns {string|null} Normalized valid tier name, or `null` if unreadable/invalid.
+ */
 function readFlag(flagPath) {
   try {
     let st;
@@ -147,6 +198,12 @@ function readFlag(flagPath) {
   } catch (e) { return null; }
 }
 
+/**
+ * Persist `defaultTier` to the user config file (`<configDir>/config.json`, mode `0600`),
+ * preserving any other existing keys. Invalid tiers and I/O errors are ignored.
+ *
+ * @param {string} tier - Tier name to persist (must be in `VALID_TIERS`).
+ */
 function saveDefaultTier(tier) {
   const normalized = String(tier).toLowerCase();
   if (!VALID_TIERS.includes(normalized)) return;

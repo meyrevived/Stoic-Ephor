@@ -1,4 +1,23 @@
 #!/usr/bin/env node
+/**
+ * @module ephor-mode-tracker
+ * `UserPromptSubmit` lifecycle hook for tier switching, drift correction, and per-turn reinforcement.
+ *
+ * Stdin: JSON object `{ prompt?: string }`.
+ * Stdout: When a tier is active, JSON `{ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext } }`;
+ *         empty when inactive or on parse/I/O error (never blocks prompt submission).
+ *
+ * Env vars:
+ * - `CLAUDE_CONFIG_DIR`: Directory holding `.ephor-state` and `.ephor-drift` (default: `~/.claude`).
+ * - `EPHOR_DEFAULT_TIER`: Optional default tier override when activating via natural language.
+ *
+ * Precedence:
+ * - Slash commands (`/ephor [tier]` or `/stoic-ephor:ephor [tier]`) update `.ephor-state` and
+ *   persist the new default via `saveDefaultTier`.
+ * - Natural-language activation/deactivation phrases update `.ephor-state` for the session only.
+ * - If `.ephor-drift` exists (written by `ephor-response-check.js`), its violations are appended
+ *   as a one-shot correction and the drift file is removed.
+ */
 'use strict';
 
 const fs = require('fs');
@@ -23,9 +42,16 @@ const TIER_RULES = {
     'Headers over paragraphs. No prose around code unless genuinely ambiguous.',
   leonidas:
     'ALL CAPS prose. Code blocks unchanged. ' +
-    'Complete sentences. Aphorisms/metaphors permitted. Philosophical framing.',
+    'Spartan-clipped single-clause sentences. Headers over paragraphs. ' +
+    'When connecting prose is needed, add clipped, historically accurate 5th-century BCE Spartan drama without sacrificing technical precision.',
 };
 
+/**
+ * Load the full markdown instructions for a tier from `src/tiers/<tier>.md`.
+ *
+ * @param {string} tier - Valid tier name.
+ * @returns {string} File contents, or empty string if unreadable.
+ */
 function loadTierContent(tier) {
   try {
     return fs.readFileSync(
@@ -40,6 +66,12 @@ const EPHOR_CMD_PATTERNS = [
   /^\/stoic-ephor:ephor(?:\s|$)/,
 ];
 
+/**
+ * Extract the first whitespace-delimited argument from an `/ephor` or `/stoic-ephor:ephor` command.
+ *
+ * @param {string} prompt - Trimmed, lowercased user prompt.
+ * @returns {string|null} Argument token (empty string if bare command), or `null` if not an ephor command.
+ */
 function parseEphorArg(prompt) {
   for (const pat of EPHOR_CMD_PATTERNS) {
     if (pat.test(prompt)) {

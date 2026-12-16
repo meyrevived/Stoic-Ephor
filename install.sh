@@ -1,6 +1,22 @@
 #!/usr/bin/env bash
 # stoic-ephor — installer shim
-# Delegates to bin/install.js for cross-platform consistency.
+#
+# Validates Node.js >= 18 and delegates all arguments to bin/install.js
+# for cross-platform consistency.
+#
+# Usage:
+#   bash install.sh [--dry-run] [--uninstall | -u] [--help | -h]
+#
+# Prerequisites:
+#   - Node.js >= 18
+#   - Must be run from a local clone containing bin/install.js
+#
+# Environment variables:
+#   - CLAUDE_CONFIG_DIR  Forwarded to bin/install.js (default: ~/.claude)
+#
+# Exit codes:
+#   - 1 if node is missing, older than v18, or bin/install.js is not found
+#   - Otherwise exits with the status code of bin/install.js (via exec)
 
 set -euo pipefail
 

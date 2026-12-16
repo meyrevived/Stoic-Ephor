@@ -1,3 +1,15 @@
+/**
+ * Integration tests for `src/hooks/ephor-response-check.js` (Stop / assistant-response hook).
+ *
+ * Verifies inactive no-op behavior, preamble/postamble drift detection on the
+ * 10-response check interval, supported payload shapes (`response`,
+ * `message.content`, and Codex `last_assistant_message`), and `.ephor-drift`
+ * accumulation/deduplication without clearing prior drift on clean replies.
+ *
+ * Isolation: each test runs the hook in a child Node process against a fresh
+ * temporary directory via `CLAUDE_CONFIG_DIR`.
+ */
+
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('child_process');
@@ -5,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-describe('ephor-response-check (AssistantResponse hook)', () => {
+describe('ephor-response-check (Stop hook)', () => {
   let tmpDir;
   const hookPath = path.join(__dirname, '..', 'src', 'hooks', 'ephor-response-check.js');
 
@@ -17,8 +29,17 @@ describe('ephor-response-check (AssistantResponse hook)', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  /**
+   * Seed `.ephor-check-count` to `9` so the invocation hits the 10-response check
+   * interval, then spawn `ephor-response-check.js` with `{ response }` on stdin.
+   *
+   * @param {string} response - Assistant response text passed in the hook JSON payload.
+   * @param {Record<string, string>} [env] - Optional environment overrides.
+   * @returns {string} Raw UTF-8 stdout emitted by the hook.
+   */
   function runHook(response, env = {}) {
-    // Each detection test exercises the tenth-response path explicitly.
+    // Fast-forward straight to turn 10 so we don't have to schlep through nine polite
+    // rehearsals before the Ephor lowers the boom.
     fs.writeFileSync(path.join(tmpDir, '.ephor-check-count'), '9');
     const input = JSON.stringify({ response });
     return execFileSync(process.execPath, [hookPath], {

@@ -1,3 +1,16 @@
+/**
+ * Unit and integration tests for `src/omp/index.mjs` (OMP / oh-my-pi extension).
+ *
+ * Verifies tier command/intent parsing, `session_start` state initialization,
+ * `before_agent_start` system-prompt injection and deduplication, `/ephor`
+ * command persistence and status updates, deactivation, and 10-response drift
+ * correction via `assistant_message`.
+ *
+ * Isolation: each test uses a fresh temporary directory for `CLAUDE_CONFIG_DIR`
+ * and `XDG_CONFIG_HOME`, clears `EPHOR_DEFAULT_TIER`, and stubs the OMP `pi`
+ * and `ctx` interfaces in memory.
+ */
+
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -8,6 +21,11 @@ const { pathToFileURL } = require('node:url');
 const extensionPath = path.join(__dirname, '..', 'src', 'omp', 'index.mjs');
 let extensionPromise;
 
+/**
+ * Create a minimal in-memory stub of the OMP `pi` extension API.
+ *
+ * @returns {{ handlers: Map<string, Function[]>, commands: Map<string, object>, on: Function, registerCommand: Function }}
+ */
 function makePi() {
   const handlers = new Map();
   const commands = new Map();
@@ -25,6 +43,12 @@ function makePi() {
   };
 }
 
+/**
+ * Create a minimal mock OMP session context with a recording `ui` stub.
+ *
+ * @param {string} cwd - Working directory exposed to extension handlers.
+ * @returns {{ cwd: string, ui: { statuses: Array<[string, string | undefined]>, notifies: unknown[], setStatus: Function, notify: Function } }}
+ */
 function makeCtx(cwd) {
   return {
     cwd,
@@ -32,6 +56,15 @@ function makeCtx(cwd) {
   };
 }
 
+/**
+ * Dispatch an event to handlers registered on `pi`, returning the first defined result.
+ *
+ * @param {ReturnType<typeof makePi>} pi - Mock OMP extension API.
+ * @param {string} event - Event name (e.g. `session_start`, `before_agent_start`).
+ * @param {object} payload - Event payload passed to each handler.
+ * @param {ReturnType<typeof makeCtx>} ctx - Mock session context.
+ * @returns {Promise<unknown>} First non-`undefined` handler return value, or `undefined`.
+ */
 async function fire(pi, event, payload, ctx) {
   for (const handler of pi.handlers.get(event) ?? []) {
     const result = await handler(payload, ctx);

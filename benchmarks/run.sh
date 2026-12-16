@@ -8,11 +8,19 @@
 # Requirements:
 #   - gcloud CLI authenticated (gcloud auth login)
 #   - ANTHROPIC_VERTEX_PROJECT_ID environment variable set
-#   - curl, jq installed
+#   - curl, jq installed (bc optional, for percentage savings calculation)
 #
 # Optional env vars:
 #   EPHOR_BENCH_REGION  — Vertex AI region (default: us-east5)
-#   EPHOR_BENCH_MODEL   — Claude model ID (default: claude-sonnet-4-6)
+#   EPHOR_BENCH_MODEL   — Claude model ID (default: claude-haiku-4-5)
+#
+# Side effects:
+#   Creates benchmarks/results/ and writes benchmark_<YYYYMMDD_HHMMSS>.json
+#   with vanilla vs. compressed output_tokens for prompts in prompts.json.
+#
+# Exit behavior:
+#   Exits 1 if ANTHROPIC_VERTEX_PROJECT_ID is unset, gcloud is missing,
+#   or gcloud access-token retrieval fails.
 #
 # Usage: bash benchmarks/run.sh [tier]
 #   tier: counsel, ephor, spartan, leonidas, all (default: all)
@@ -52,8 +60,9 @@ fi
 
 mkdir -p "$RESULTS_DIR"
 
-SKILL_MD=$(cat "$SCRIPT_DIR/../skills/stoic-ephor/SKILL.md" 2>/dev/null | sed 's/^---$//' | sed '/^name:/d' | sed '/^description:/d' || echo "")
+SKILL_MD=$(cat "$SCRIPT_DIR/../skills/ephor/SKILL.md" 2>/dev/null | sed 's/^---$//' | sed '/^name:/d' | sed '/^description:/d' || echo "")
 
+# Send a single prompt + system instruction to Vertex AI rawPredict and print output_tokens (or "error").
 run_prompt() {
   local prompt="$1"
   local system="$2"

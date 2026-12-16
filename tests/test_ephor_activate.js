@@ -1,3 +1,14 @@
+/**
+ * @file Tests for the SessionStart hook (`src/hooks/ephor-activate.js`).
+ *
+ * Verifies tier resolution (`off`, default `ephor`, `spartan`, `counsel`),
+ * `.ephor-state` flag creation/omission, and injection of tier rules and
+ * shared `SKILL.md` content on stdout.
+ *
+ * Isolation: each test spawns the hook in a fresh temp directory via
+ * `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME`.
+ */
+
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('child_process');
@@ -17,6 +28,12 @@ describe('ephor-activate (SessionStart hook)', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  /**
+   * Executes `ephor-activate.js` in an isolated temp environment.
+   *
+   * @param {Record<string, string>} [env={}] - Additional environment overrides (e.g. `EPHOR_DEFAULT_TIER`).
+   * @returns {string} UTF-8 stdout emitted by the hook.
+   */
   function runHook(env = {}) {
     const result = execFileSync(process.execPath, [hookPath], {
       encoding: 'utf8',
