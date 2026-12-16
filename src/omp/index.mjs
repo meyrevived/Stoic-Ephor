@@ -10,6 +10,15 @@
  *                            into the system prompt (UserPromptSubmit hook)
  *   - `assistant_message`    records preamble/postamble drift every 10 replies
  *   - `/ephor`               switches tier, persists it, updates the status line
+ *
+ * Environment variables:
+ *   - `CLAUDE_CONFIG_DIR`    Directory for `.ephor-state` flag (default: `~/.claude`).
+ *   - `EPHOR_DEFAULT_TIER`   Overrides repo and user default tier when valid.
+ *   - `XDG_CONFIG_HOME` / `APPDATA`  User config directory (via `ephor-config.js`).
+ *
+ * Side effects:
+ *   - Writes or removes `<CLAUDE_CONFIG_DIR>/.ephor-state`.
+ *   - Persists `defaultTier` to `<configDir>/config.json` on explicit `/ephor` commands.
  */
 
 import fs from "node:fs";
@@ -50,9 +59,12 @@ const TIER_RULES = {
     "Headers over paragraphs. No prose around code unless genuinely ambiguous.",
   leonidas:
     "ALL CAPS prose. Code blocks unchanged. " +
-    "Complete sentences. Aphorisms/metaphors permitted. Philosophical framing.",
+    "Spartan-clipped single-clause sentences. Headers over paragraphs. " +
+    "When connecting prose is needed, add clipped, historically accurate 5th-century BCE Spartan drama without sacrificing technical precision.",
 };
 
+// Same banned-pleasantry hit list as src/hooks/ephor-response-check.js—because
+// "Sure, I'd be happy to!" respects neither host boundaries nor Spartan discipline.
 const PREAMBLES = [
   /^sure[,!.\s]/i,
   /^of course[,!.\s]/i,
@@ -102,7 +114,14 @@ function readTierFromConfigFile(configPath) {
   return null;
 }
 
-/** Resolve the configured default tier, walking up from `cwd` for repo config. */
+/**
+ * Resolve the configured default tier.
+ * Precedence: `EPHOR_DEFAULT_TIER` env var -> repo `.ephor/config.json` or
+ * `.ephor.json` (walking up from `cwd`) -> user `config.json` -> `"ephor"`.
+ *
+ * @param {string} [cwd=process.cwd()] Starting directory for repo config lookup.
+ * @returns {string} Active default tier name.
+ */
 export function resolveDefaultTier(cwd = process.cwd()) {
   const envTier = String(process.env.EPHOR_DEFAULT_TIER ?? "").toLowerCase();
   if (VALID_TIERS.includes(envTier)) return envTier;
@@ -120,9 +139,11 @@ export function resolveDefaultTier(cwd = process.cwd()) {
 }
 
 /**
- * Parse an explicit `/ephor [tier]` command. Returns the requested tier,
- * `"ephor"` for a bare command, or `null` when the prompt is not a command
- * or names an invalid tier.
+ * Parse an explicit `/ephor [tier]` or `/stoic-ephor:ephor [tier]` command.
+ * Maps `stop` and `disable` to `"off"`.
+ *
+ * @param {string} prompt User prompt text.
+ * @returns {string|null} Requested tier, `"ephor"` for a bare command, or `null` if not a valid command.
  */
 export function parseTierCommand(prompt) {
   const match = /^\s*\/(?:stoic-ephor:)?ephor(?![\w-])(?:\s+(\S+))?/i.exec(String(prompt ?? ""));
@@ -133,7 +154,13 @@ export function parseTierCommand(prompt) {
   return VALID_TIERS.includes(arg) ? arg : null;
 }
 
-/** Resolve natural-language activation/deactivation. */
+/**
+ * Resolve explicit `/ephor` commands or natural-language activation/deactivation phrases.
+ *
+ * @param {string} prompt User prompt text.
+ * @param {string} [cwd=process.cwd()] Working directory used to resolve the default tier on activation.
+ * @returns {string|null} Target tier, `"off"` on deactivation, or `null` when no change is requested (or default tier is `"off"`).
+ */
 export function parseTierIntent(prompt, cwd = process.cwd()) {
   const text = String(prompt ?? "").toLowerCase();
   const command = parseTierCommand(prompt);
@@ -177,6 +204,12 @@ function statusLabel(tier) {
   return tier === "ephor" ? "[EPHOR]" : `[EPHOR:${tier.toUpperCase()}]`;
 }
 
+/**
+ * OMP extension entry point. Registers lifecycle hooks (`session_start`,
+ * `before_agent_start`, `assistant_message`) and the `/ephor` slash command.
+ *
+ * @param {{ on: Function, registerCommand: Function }} pi OMP extension API handle.
+ */
 export default function stoicEphor(pi) {
   let tier = resolveDefaultTier(process.cwd());
   let checks = 0;

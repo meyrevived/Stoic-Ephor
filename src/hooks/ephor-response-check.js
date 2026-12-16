@@ -1,4 +1,21 @@
 #!/usr/bin/env node
+/**
+ * @module ephor-response-check
+ * `Stop` lifecycle hook for periodic Stoic brevity drift detection.
+ *
+ * Samples every `CHECK_INTERVAL` (10th) response while a tier is active in `.ephor-state`,
+ * inspecting the first line for banned preambles and the last 3 lines for banned postambles.
+ * Detected violation tokens (`preamble`, `postamble`) are merged into `<CLAUDE_CONFIG_DIR>/.ephor-drift`
+ * for one-shot correction by `ephor-mode-tracker.js` on the next user prompt.
+ *
+ * Stdin: JSON payload containing `last_assistant_message` (Codex), `response` or `message.content`
+ *        (legacy Claude shapes), or `transcript_path` (JSONL fallback, last `TAIL_BYTES` bytes).
+ * Stdout: None. Fails silently so hook errors never block response completion.
+ *
+ * Env vars:
+ * - `CLAUDE_CONFIG_DIR`: Directory holding `.ephor-state`, `.ephor-check-count`, and `.ephor-drift`
+ *   (default: `~/.claude`).
+ */
 'use strict';
 
 const fs = require('fs');
@@ -14,6 +31,8 @@ const counterPath = path.join(claudeDir, '.ephor-check-count');
 const CHECK_INTERVAL = 10;
 const TAIL_BYTES = 1024;
 
+// Contraband pleasantries: the exact customer-service schmaltz that turns a
+// three-line fix into a greeting card from Cousin Shlomo. Audited every 10th turn.
 const PREAMBLES = [
   /^sure[,!.\s]/i,
   /^of course[,!.\s]/i,
@@ -33,6 +52,11 @@ const POSTAMBLES = [
   /don'?t hesitate to/i,
 ];
 
+/**
+ * Read the persisted response-check counter from `.ephor-check-count`.
+ *
+ * @returns {number} Current count, or `0` if missing/unparseable.
+ */
 function readCounter() {
   try {
     const val = parseInt(fs.readFileSync(counterPath, 'utf8').trim(), 10);
@@ -40,11 +64,23 @@ function readCounter() {
   } catch (e) { return 0; }
 }
 
+/**
+ * Persist the response-check counter to `.ephor-check-count` (mode `0600`).
+ *
+ * @param {number} n - Updated counter value.
+ */
 function writeCounter(n) {
   try { fs.writeFileSync(counterPath, String(n), { mode: 0o600 }); }
   catch (e) { /* best-effort */ }
 }
 
+/**
+ * Read the tail (`TAIL_BYTES`) of a JSONL transcript and return the text of the last assistant entry.
+ * Supports both string `message.content` and array-of-blocks (`{ type: 'text', text }`) formats.
+ *
+ * @param {string} transcriptPath - Path to the session transcript JSONL file.
+ * @returns {string} Extracted assistant text, or empty string if unavailable.
+ */
 function extractLastAssistantText(transcriptPath) {
   try {
     const stat = fs.statSync(transcriptPath);

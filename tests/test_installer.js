@@ -1,3 +1,15 @@
+/**
+ * @file CLI integration tests for the plugin installer (`bin/install.js`).
+ *
+ * Verifies `settings.json` plugin registration, idempotent re-runs,
+ * `--dry-run`, `--uninstall`, and `statusLine` management (adding
+ * `ephor-statusline.sh` on fresh install or upgrade, preserving custom
+ * statuslines, and removing only ephor's statusline on uninstall).
+ *
+ * Isolation: each test runs the installer in a fresh temp directory via
+ * `CLAUDE_CONFIG_DIR` so host `~/.claude/settings.json` is never modified.
+ */
+
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('child_process');
@@ -17,6 +29,13 @@ describe('installer', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  /**
+   * Executes `bin/install.js` against the isolated temp `CLAUDE_CONFIG_DIR`.
+   *
+   * @param {string[]} [args=[]] - CLI flags passed to the installer (e.g. `['--dry-run']`).
+   * @param {Record<string, string>} [env={}] - Additional environment overrides.
+   * @returns {string} UTF-8 stdout emitted by the installer.
+   */
   function runInstaller(args = [], env = {}) {
     return execFileSync(process.execPath, [installerPath, ...args], {
       encoding: 'utf8',

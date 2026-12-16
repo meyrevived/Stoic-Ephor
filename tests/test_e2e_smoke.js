@@ -1,3 +1,15 @@
+/**
+ * @file End-to-end smoke tests for the Stoic Ephor hook lifecycle.
+ *
+ * Exercises `src/hooks/ephor-activate.js` (SessionStart) and
+ * `src/hooks/ephor-mode-tracker.js` (UserPromptSubmit) together as child
+ * processes: activation, flag creation, per-turn reinforcement, mid-session
+ * tier switching, deactivation, and tier persistence across session restarts.
+ *
+ * Isolation: each test runs with a fresh temp directory assigned to
+ * `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME` so host state is never touched.
+ */
+
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('child_process');
@@ -16,6 +28,12 @@ describe('e2e smoke test', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  /**
+   * Builds an isolated environment for child hook processes pointing
+   * `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME` into the test temp directory.
+   *
+   * @returns {NodeJS.ProcessEnv} Environment variables for `execFileSync`.
+   */
   const env = () => ({
     ...process.env,
     CLAUDE_CONFIG_DIR: tmpDir,

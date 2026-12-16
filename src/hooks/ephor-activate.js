@@ -1,4 +1,19 @@
 #!/usr/bin/env node
+/**
+ * @module ephor-activate
+ * `SessionStart` lifecycle hook (`startup|resume|clear|compact`).
+ *
+ * Resolves the default tier via `ephor-config.getDefaultTier()`:
+ * - If `'off'`, removes `<CLAUDE_CONFIG_DIR>/.ephor-state`, writes `'OK'` to stdout, and exits `0`.
+ * - Otherwise, writes the active tier to `<CLAUDE_CONFIG_DIR>/.ephor-state` and prints the
+ *   activation banner, `skills/ephor/SKILL.md` (frontmatter stripped), and `src/tiers/<tier>.md`
+ *   (or a built-in fallback ruleset if the tier file is missing) to stdout for context injection.
+ *
+ * Env vars:
+ * - `CLAUDE_CONFIG_DIR`: State directory (default: `~/.claude`). Mapped from `PLUGIN_DATA` by
+ *   `hooks/hooks.json` when running under Codex.
+ * - `EPHOR_DEFAULT_TIER`: Optional tier override (via `ephor-config`).
+ */
 'use strict';
 
 const fs = require('fs');

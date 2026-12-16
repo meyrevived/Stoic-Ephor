@@ -1,3 +1,14 @@
+/**
+ * Integration tests for `src/hooks/ephor-mode-tracker.js` (UserPromptSubmit hook).
+ *
+ * Verifies `/ephor` and `/stoic-ephor:ephor` command handling, natural-language
+ * deactivation, per-turn reinforcement output, one-shot `.ephor-drift` correction
+ * consumption, and `defaultTier` persistence to `config.json`.
+ *
+ * Isolation: each test runs the hook in a child Node process against a fresh
+ * temporary directory via `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME`.
+ */
+
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('child_process');
@@ -17,6 +28,13 @@ describe('ephor-mode-tracker (UserPromptSubmit hook)', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  /**
+   * Spawn `ephor-mode-tracker.js` with `{ prompt }` on stdin, isolated to `tmpDir`.
+   *
+   * @param {string} prompt - User prompt text passed in the hook JSON payload.
+   * @param {Record<string, string>} [env] - Optional environment overrides.
+   * @returns {string} Raw UTF-8 stdout emitted by the hook.
+   */
   function runHook(prompt, env = {}) {
     const input = JSON.stringify({ prompt });
     const result = execFileSync(process.execPath, [hookPath], {
@@ -220,7 +238,7 @@ describe('ephor-mode-tracker (UserPromptSubmit hook)', () => {
     assert.equal(config.defaultTier, 'counsel');
   });
 
-  it('does not persist on /ephor off', () => {
+  it('persists "off" to user config on /ephor off', () => {
     const configDir = path.join(tmpDir, 'stoic-ephor-config');
     fs.mkdirSync(path.join(configDir, 'stoic-ephor'), { recursive: true });
     fs.writeFileSync(

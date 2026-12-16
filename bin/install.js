@@ -1,12 +1,40 @@
 #!/usr/bin/env node
 'use strict';
 
+/**
+ * stoic-ephor Claude Code installer CLI (exposed as `stoic-ephor` bin).
+ *
+ * Registers or removes the `stoic-ephor` plugin and its optional statusline
+ * helper in Claude Code's `settings.json`.
+ *
+ * Usage:
+ *   node bin/install.js [--dry-run] [--uninstall | -u] [--help | -h]
+ *
+ * Prerequisites:
+ *   - Node.js >= 18
+ *   - `.claude-plugin/plugin.json` present at the repository root
+ *
+ * Environment variables:
+ *   - `CLAUDE_CONFIG_DIR`  Claude Code config directory (default: `~/.claude`).
+ *
+ * Side effects:
+ *   - Install: creates `<CLAUDE_CONFIG_DIR>/settings.json` if missing, appends
+ *     the plugin root to `plugins`, and sets `statusLine` to `ephor-statusline.sh`
+ *     only when no `statusLine` is already configured.
+ *   - Uninstall: removes matching `stoic-ephor` entries from `plugins`, deletes
+ *     `statusLine` only if it references `ephor-statusline`, and removes
+ *     `<CLAUDE_CONFIG_DIR>/.ephor-state`.
+ */
+
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const PLUGIN_NAME = 'stoic-ephor';
 
+/**
+ * Parse CLI flags and install, upgrade, or uninstall `stoic-ephor` in Claude Code settings.
+ */
 function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
