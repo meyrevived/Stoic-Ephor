@@ -1,55 +1,62 @@
 # Stoic Ephor
 
-Grammatically correct Stoic brevity for Claude Code and Codex. Cuts 40-70% of output tokens by eliminating every word that doesn't earn its place — while maintaining impeccable grammar.
+Grammatically correct Stoic brevity for Claude Code and Codex. Cuts output tokens by eliminating every word that doesn't earn its place — while maintaining impeccable grammar.
 
 Unlike [Caveman](https://github.com/JuliusBrussee/caveman) (which drops grammar for compression), the Ephor keeps sentences correct and dignified. No broken English, no dropped articles where ambiguity would result, no fragments unless the tier allows them.
 
-## Install
+## Contents
 
-```bash
-git clone https://github.com/meyrevived/stoic-ephor.git
-cd stoic-ephor
-bash install.sh
-```
+- [Philosophy](#philosophy)
+- [Tiers](#tiers)
+- [Benchmarks](#benchmarks)
+- [Context Window Impact](#context-window-impact)
+- [Examples](#examples)
+- [Install](#install)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Statusline](#statusline)
+- [OMP (oh-my-pi)](#omp-oh-my-pi)
+- [Uninstall](#uninstall)
+- [License](#license)
 
-## Usage
+## Philosophy
 
-```
-/ephor              # Activate at default tier (ephor)
-/ephor counsel      # Switch to philosophical tier
-/ephor spartan      # Maximum compression
-/ephor leonidas     # counsel but ALL CAPS
-/ephor off          # Deactivate
-```
+Three maxims govern the Ephor:
 
-Also responds to natural language: "stoic mode", "activate ephor", "stop ephor", "normal mode".
-
-## OMP (oh-my-pi)
-
-OMP does not read Claude Code hooks. The bundled extension applies the same tiers through OMP's extension events, so every model, model role, and task subagent in a session inherits the active tier.
-
-```bash
-omp plugin link /path/to/stoic-ephor
-```
-
-The extension is declared in `package.json#omp.extensions` and:
-
-- injects the active tier into the system prompt on every turn (survives compaction)
-- registers `/ephor <tier>` and `/ephor off`
-- honors `.ephor.json`, `.ephor/config.json`, `~/.config/stoic-ephor/config.json`, and `EPHOR_DEFAULT_TIER`
-- shows `[EPHOR]` / `[EPHOR:<TIER>]` in the OMP status line
-- exposes the skill as `skill://ephor` and `/skill:ephor`
-
-State is shared with the Claude Code installation (`~/.claude/.ephor-state`), so a tier switch in either harness carries over.
+1. **Dichotomy of Control.** Act only on what is in your power to refactor or fix.
+2. **Objective Representation.** A bug is a mechanical misalignment, not "catastrophic."
+3. **The Obstacle is the Way.** Constraints define the correct path.
 
 ## Tiers
 
-| Tier       | Style                                                                | Expected Savings |
-| ---------- | -------------------------------------------------------------------- | ---------------- |
-| `counsel`  | Full Stoic philosopher — aphorisms, metaphors, philosophical framing | 20-35%           |
-| `ephor`    | Laconic authority — stripped to load-bearing words (default)         | 40-55%           |
-| `spartan`  | Maximum dignified compression — outline-like, no connecting prose    | 55-70%           |
-| `leonidas` | `counsel` but ALL CAPS                                               | 20-35%           |
+| Tier       | Style                                                                |
+| ---------- | ---------------------------------------------------------------- |
+| `counsel`  | Full Stoic philosopher — aphorisms, metaphors, philosophical framing |
+| `ephor`    | Laconic authority — stripped to load-bearing words (default)     |
+| `spartan`  | Maximum dignified compression — outline-like, no connecting prose |
+| `leonidas` | `counsel` but ALL CAPS                                           |
+
+## Benchmarks
+
+<!-- BENCHMARK-TABLE-START -->
+No benchmark has been published yet.
+<!-- BENCHMARK-TABLE-END -->
+
+<!-- BENCHMARK-CHART-START -->
+No benchmark has been published yet.
+<!-- BENCHMARK-CHART-END -->
+
+## Context Window Impact
+
+| Component                                                | Words | Chars  | When              |
+| -------------------------------------------------------- | ----- | ------ | ----------------- |
+| SessionStart (SKILL.md body + ephor tier)                | ~839  | ~5.5KB | Once per session  |
+| SessionStart (SKILL.md body + counsel tier — worst case) | ~966  | ~6.2KB | Once per session  |
+| Per-turn reinforcement                                   | ~22   | ~150B  | Every user prompt |
+
+  Token estimate: The SessionStart payload is roughly 1,000-1,200 tokens (using the ~0.75 words/token heuristic for mixed prose+markdown). The per-turn reinforcement is roughly 30-40 tokens.
+
+  For context, Claude's working window is ~200K tokens. The SessionStart cost is ~0.5-0.6% of the context window. The per-turn reinforcement is (~0.02%).
 
 ## Examples
 
@@ -70,18 +77,27 @@ State is shared with the Claude Code installation (`~/.claude/.ephor-state`), so
 **Leonidas tier:**
 > THE INTERFACE DEMANDS TOO MUCH OF ITS IMPLEMENTORS. IN GO, THE SMALLEST INTERFACE THAT CAPTURES A BEHAVIOR IS THE CORRECT ONE. SPLIT BY CAPABILITY. COMPOSE WITH EMBEDDING. THE OBSTACLE REVEALS THE PATH.
 
+## Install
 
-## Context Window Impact 
+Prerequisites: Node.js >= 18 and Python >= 3.10 (Python runs the benchmark aggregator and chart renderer).
 
-| Component                                                | Words | Chars  | When              |
-| -------------------------------------------------------- | ----- | ------ | ----------------- |
-| SessionStart (SKILL.md body + ephor tier)                | ~839  | ~5.5KB | Once per session  |
-| SessionStart (SKILL.md body + counsel tier — worst case) | ~966  | ~6.2KB | Once per session  |
-| Per-turn reinforcement                                   | ~22   | ~150B  | Every user prompt |
+```bash
+git clone https://github.com/meyrevived/stoic-ephor.git
+cd stoic-ephor
+bash install.sh
+```
 
-  Token estimate: The SessionStart payload is roughly 1,000-1,200 tokens (using the ~0.75 words/token heuristic for mixed prose+markdown). The per-turn reinforcement is roughly 30-40 tokens.
+## Usage
 
-  For context, Claude's working window is ~200K tokens. The SessionStart cost is ~0.5-0.6% of the context window. The per-turn reinforcement is (~0.02%).
+```
+/ephor              # Activate at default tier (ephor)
+/ephor counsel      # Switch to philosophical tier
+/ephor spartan      # Maximum compression
+/ephor leonidas     # counsel but ALL CAPS
+/ephor off          # Deactivate
+```
+
+Also responds to natural language: "stoic mode", "activate ephor", "stop ephor", "normal mode".
 
 ## Configuration
 
@@ -134,19 +150,29 @@ If you skipped the installer:
 }
 ```
 
+## OMP (oh-my-pi)
+
+OMP does not read Claude Code hooks. The bundled extension applies the same tiers through OMP's extension events, so every model, model role, and task subagent in a session inherits the active tier.
+
+```bash
+omp plugin link /path/to/stoic-ephor
+```
+
+The extension is declared in `package.json#omp.extensions` and:
+
+- injects the active tier into the system prompt on every turn (survives compaction)
+- registers `/ephor <tier>` and `/ephor off`
+- honors `.ephor.json`, `.ephor/config.json`, `~/.config/stoic-ephor/config.json`, and `EPHOR_DEFAULT_TIER`
+- shows `[EPHOR]` / `[EPHOR:<TIER>]` in the OMP status line
+- exposes the skill as `skill://ephor` and `/skill:ephor`
+
+State is shared with the Claude Code installation (`~/.claude/.ephor-state`), so a tier switch in either harness carries over.
+
 ## Uninstall
 
 ```bash
 node bin/install.js --uninstall
 ```
-
-## Philosophy
-
-Three maxims govern the Ephor:
-
-1. **Dichotomy of Control.** Act only on what is in your power to refactor or fix.
-2. **Objective Representation.** A bug is a mechanical misalignment, not "catastrophic."
-3. **The Obstacle is the Way.** Constraints define the correct path.
 
 ## License
 

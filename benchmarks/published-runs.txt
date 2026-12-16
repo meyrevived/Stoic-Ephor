@@ -1,0 +1,4 @@
+# Published benchmark runs, newest last. One run id per line; '#' starts a comment.
+# Each listed id must have benchmarks/results/<id>/summary.json (python3 benchmarks/aggregate.py --run <id>).
+# The README table shows every listed run; the chart shows the last listed run only.
+# A run containing any excluded sample cannot be published: render_charts.py refuses it.

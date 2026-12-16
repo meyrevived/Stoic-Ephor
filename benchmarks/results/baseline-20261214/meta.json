@@ -1,0 +1,45 @@
+{
+  "date": "20261214",
+  "git_sha": "7ab919b7333df43638c9f1b89927412400e9edcf",
+  "base_url": "https://api.enmaas.devshift.net",
+  "cycles": 5,
+  "max_tokens": 8192,
+  "api_key_source": "ENMAAS_API_KEY (env; never written to disk)",
+  "additionalContextLimit_note": "hooks/hooks.json sets additionalContextLimit:2500 on SessionStart and UserPromptSubmit. additionalContextLimit is a Codex (OpenAI) hooks.json field: per-handler token threshold at which oversized additionalContext is spilled to disk with a head-and-tail preview; NOT a truncation cap. Default 2500; 0 passes full context. It is NOT documented in the Claude Code hooks reference (code.claude.com/docs/en/hooks), which instead caps additionalContext / systemMessage / initialUserMessage / plain stdout at 10,000 characters each, saving the excess to a file and showing up to a 2,000-character preview. The Stoic Ephor SessionStart stdout is 4,637-5,390 bytes (well under the 10,000-character Claude Code cap). Whether it exceeds the approximate 2,500-token Codex spill threshold was not computed here; Codex would spill to a file rather than truncate. Meaningless to Claude Code; left unchanged in this item (D7).",
+  "gemini_flash_lite_note": "gemini-flash-lite-latest returned HTTP 404 on EnMaaS and is absent from /v1/models on 2026-12-14. User chose to substitute gemini-3.8-flash (flash, not lite).",
+  "token_accounting_note": "glm-5-3 and Inkling-2-Small report completion_tokens that INCLUDE reasoning_tokens (total == prompt + completion). gemini-3.8-flash reports reasoning OUTSIDE completion_tokens (total == prompt + completion + reasoning). gpt-6.2-sol reports reasoning_tokens 0. Token counts are not trusted alone; visible_chars recorded as a tokenizer-independent cross-check.",
+  "arms": {
+    "vanilla": {
+      "sha256": "75357d685f238b6afd7738be9786fdafde641eb6ca9a3be7471939715a68a4de",
+      "bytes": 28,
+      "source": "literal"
+    },
+    "counsel": {
+      "sha256": "1790a57e8a82923f9d0fe716d028c9658c800ee5d9d35b74d7a8606cc9bc876a",
+      "bytes": 5390,
+      "source": "node src/hooks/ephor-activate.js (EPHOR_DEFAULT_TIER=counsel, clean cwd/config)"
+    },
+    "ephor": {
+      "sha256": "1131ebed7d7d938db779e988bfebec71815a70a8404a644b0ea967fa291e2df7",
+      "bytes": 4637,
+      "source": "node src/hooks/ephor-activate.js (EPHOR_DEFAULT_TIER=ephor, clean cwd/config)"
+    },
+    "spartan": {
+      "sha256": "1d47176c254bb9515530b33ed9a2f27bcd6f26eeb813378c047cdab53f67c71f",
+      "bytes": 5299,
+      "source": "node src/hooks/ephor-activate.js (EPHOR_DEFAULT_TIER=spartan, clean cwd/config)"
+    },
+    "leonidas": {
+      "sha256": "453c1adb2ca33107803288672f9092d8c78d59790c68f543e7794ae62227677f",
+      "bytes": 4721,
+      "source": "node src/hooks/ephor-activate.js (EPHOR_DEFAULT_TIER=leonidas, clean cwd/config)"
+    }
+  },
+  "gpt_6_2_sol_note": "gpt-6.2-sol ran as a separate invocation on 2026-12-15 (date rollover); consolidated into baseline-20261214/. meta.json written by the 2026-12-14 run describes the same harness (git_sha 7ab919b7333df43638c9f1b89927412400e9edcf); gpt-6.2-sol meta identical except date.",
+  "date_note": "Baseline calls span 2026-12-14 (inkling-2-small, gemini-3.8-flash, glm-5-3, claude-sonnet-5-5) and 2026-12-15 (gpt-6.2-sol). Sonnet was interrupted mid-run and re-run from scratch; 52 partial records preserved out of tree.",
+  "truncated_note": "glm-5-3 vanilla: 13/60 (21.7%) truncated; glm-5-3 counsel: 1/60 (1.7%). All truncations have finish_reason=length with reasoning_tokens=8192 (or 7157/7329/7700 for partials) — the model spends the whole budget reasoning on code-retry/code-middleware/code-table-test/debug-goroutine/debug-nil-pointer. No visible output was produced for most truncated calls; they are excluded from savings pooled on status=ok.",
+  "sanity_read": {
+    "model_arm_status": "only failures are the glm-5-3 truncations above; error count is 0 everywhere",
+    "savings_pp_divergence": "leonidas shows token/char savings differing by >=10pp on every model (e.g. claude-sonnet-5-5 +24.5pp); counsel/ephor/spartan all within +/-6pp"
+  }
+}
